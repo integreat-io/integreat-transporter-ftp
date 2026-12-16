@@ -44,7 +44,7 @@ test('should return client when calling connect()', async () => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect?.()
+  const client = await ret.connect?.(null)
 
   assert.equal(ret.status, 'ok')
   assert.equal(client instanceof MockClient, true)
@@ -73,7 +73,7 @@ test('should treat baseUri as an alias of host', async () => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect?.()
+  const client = await ret.connect?.(null)
 
   assert.equal(ret.status, 'ok')
   assert.equal(client instanceof MockClient, true)
@@ -102,11 +102,40 @@ test('should connect with auth', async () => {
     password: 's3cr3t',
   }
 
-  const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect?.()
+  const ret = await connect(MockClient)(options, null, connection)
+  const client = await ret.connect?.(auth)
 
   assert.equal(ret.status, 'ok')
   assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
+})
+
+test('should connect with auth given to a reused connection', async () => {
+  let calledOptions: SftpConnectConfig | null = null
+  class MockClient extends FtpClient {
+    async connect(options: SftpConnectConfig) {
+      calledOptions = options
+      return {} as SFTPWrapper
+    }
+  }
+  const options = {
+    host: 'server.test',
+    port: 22,
+    path: '/folder',
+  }
+  const auth = { key: 'johnf', secret: 's3cr3t' }
+  const expectedOptions = {
+    host: 'server.test',
+    port: 22,
+    username: 'johnf',
+    password: 's3cr3t',
+  }
+
+  const first = await connect(MockClient)(options, null, null)
+  const ret = await connect(MockClient)(options, auth, first)
+  await ret.connect?.(auth)
+
+  assert.equal(ret, first)
   assert.deepEqual(calledOptions, expectedOptions)
 })
 
@@ -132,7 +161,7 @@ test('should cast port to number', async () => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect?.()
+  const client = await ret.connect?.(null)
 
   assert.equal(ret.status, 'ok')
   assert.equal(client instanceof MockClient, true)
@@ -184,7 +213,7 @@ test('should connect and return new connection when given connection has an erro
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect?.()
+  const client = await ret.connect?.(null)
 
   assert.equal(ret.status, 'ok')
   assert.equal(client instanceof MockClient, true)
@@ -208,7 +237,7 @@ test('should throw when client.connect() throws', async () => {
 
   const ret = await connect(MockClient)(options, auth, connection)
 
-  await assert.rejects(async () => ret.connect?.(), {
+  await assert.rejects(async () => ret.connect?.(null), {
     message: 'Connection failed. Error: No more, please!',
   })
 })

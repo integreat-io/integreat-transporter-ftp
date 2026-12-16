@@ -18,10 +18,12 @@ export type {
 } from './types.js'
 
 /**
- * HTTP Transporter for Integreat
+ * FTP Transporter for Integreat
  */
 const ftpTransporter: Transporter = {
   authentication: 'asObject',
+
+  authenticateBeforeListen: false,
 
   prepareOptions,
 

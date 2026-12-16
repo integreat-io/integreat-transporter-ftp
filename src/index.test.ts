@@ -19,6 +19,10 @@ test('should have authentication string', () => {
   assert.equal(transporter.authentication, 'asObject')
 })
 
+test('should not authenticate before listen', () => {
+  assert.equal(transporter.authenticateBeforeListen, false)
+})
+
 test('connect should return connection object', async () => {
   const connection = { status: 'ok' }
 

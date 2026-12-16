@@ -99,7 +99,7 @@ export default async function send(
     return { status: 'badrequest', error }
   }
 
-  const client = await connection.connect()
+  const client = await connection.connect(action.meta?.auth ?? null)
   if (!client) {
     const error = 'Could not connect to FTP server'
     logInfo(error)

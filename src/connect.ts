@@ -25,26 +25,37 @@ const extractAuth = (auth: Record<string, unknown> | null) =>
       }
     : {}
 
-const prepareOptions = (
-  { host, baseUri, port }: ServiceOptions,
-  auth: Record<string, unknown> | null,
-) => ({
-  ...extractAuth(auth),
+const prepareOptions = ({ host, baseUri, port }: ServiceOptions) => ({
   host: host || baseUri,
   port: typeof port === 'string' ? Number.parseInt(port, 10) : port,
 })
 
+const createConnectFn =
+  (
+    Client: typeof FtpClient,
+    clientOptions: ReturnType<typeof prepareOptions>,
+  ) =>
+  async (auth: Record<string, unknown> | null) => {
+    const client = new Client(undefined, clientEventCallbacks)
+    try {
+      await client.connect({ ...extractAuth(auth), ...clientOptions })
+      return client
+    } catch (error) {
+      throw new Error(`Connection failed. ${error}`, { cause: error })
+    }
+  }
+
 export default (Client = FtpClient) =>
   async function connect(
     options: ServiceOptions,
-    auth: Record<string, unknown> | null,
+    _auth: Record<string, unknown> | null,
     connection: Connection | null = null,
   ): Promise<Connection> {
     if (connection?.status === 'ok') {
       return connection
     }
 
-    const clientOptions = prepareOptions(options, auth)
+    const clientOptions = prepareOptions(options)
     if (!clientOptions.host || Number.isNaN(clientOptions.port)) {
       return {
         status: 'ok',
@@ -53,15 +64,9 @@ export default (Client = FtpClient) =>
       }
     }
 
-    const connectFn = async () => {
-      const client = new Client(undefined, clientEventCallbacks)
-      try {
-        await client.connect(clientOptions)
-        return client
-      } catch (error) {
-        throw new Error(`Connection failed. ${error}`, { cause: error })
-      }
+    return {
+      status: 'ok',
+      connect: createConnectFn(Client, clientOptions),
+      incoming: options.incoming,
     }
-
-    return { status: 'ok', connect: connectFn, incoming: options.incoming }
   }

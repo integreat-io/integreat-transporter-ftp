@@ -54,7 +54,7 @@ export interface ServiceOptions extends Record<string, unknown> {
 }
 
 export interface Connection extends BaseConnection {
-  connect?: () => Promise<FtpClient>
+  connect?: (auth: Record<string, unknown> | null) => Promise<FtpClient>
   incoming?: IncomingOptions
   server?: Server
   clients?: Set<SshConnection>

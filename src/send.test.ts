@@ -75,6 +75,56 @@ test('should fetch data from ftp server', async () => {
   assert.equal(endStub.callCount, 1)
 })
 
+test('should connect with auth from action', async () => {
+  const endStub = sinon.stub().resolves(true)
+  const existsStub = sinon.stub().resolves('-')
+  const getStub = sinon.stub().resolves(Buffer.from('{}'))
+  const connect = sinon.stub().resolves({
+    exists: existsStub,
+    get: getStub,
+    end: endStub,
+  } as unknown as FtpClient)
+  const action = {
+    type: 'GET',
+    payload: { type: 'entry' },
+    meta: {
+      options: { uri: '/folder/entry1.json' },
+      auth: { key: 'johnf', secret: 's3cr3t' },
+    },
+  }
+  const connection = { status: 'ok', connect }
+  const expectedAuth = { key: 'johnf', secret: 's3cr3t' }
+
+  const ret = await send(action, connection)
+
+  assert.equal(ret.status, 'ok', ret.error)
+  assert.equal(connect.callCount, 1)
+  assert.deepEqual(connect.args[0][0], expectedAuth)
+})
+
+test('should connect with null auth when action has no auth', async () => {
+  const endStub = sinon.stub().resolves(true)
+  const existsStub = sinon.stub().resolves('-')
+  const getStub = sinon.stub().resolves(Buffer.from('{}'))
+  const connect = sinon.stub().resolves({
+    exists: existsStub,
+    get: getStub,
+    end: endStub,
+  } as unknown as FtpClient)
+  const action = {
+    type: 'GET',
+    payload: { type: 'entry' },
+    meta: { options: { uri: '/folder/entry1.json' } },
+  }
+  const connection = { status: 'ok', connect }
+
+  const ret = await send(action, connection)
+
+  assert.equal(ret.status, 'ok', ret.error)
+  assert.equal(connect.callCount, 1)
+  assert.equal(connect.args[0][0], null)
+})
+
 test('should fetch directory from ftp server', async () => {
   const existsStub = sinon.stub().resolves('d')
   const listStub = sinon.stub().resolves(dirData)
