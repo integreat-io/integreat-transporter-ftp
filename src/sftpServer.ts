@@ -16,7 +16,7 @@ import type {
   Login,
   SessionOptions,
 } from './types.js'
-import { isObject, isNotEmpty } from './utils/is.js'
+import { isObject, isNotEmpty, isValidDate } from './utils/is.js'
 
 const debug = debugFn('integreat:transporter:ftp')
 
@@ -114,7 +114,7 @@ function contentToFileInfo(item: unknown): FileEntry | undefined {
     const size = typeof item.content === 'string' ? item.content.length : 0
     const time = item.updatedAt
 
-    if (typeof filename === 'string' && time instanceof Date) {
+    if (typeof filename === 'string' && isValidDate(time)) {
       return {
         filename,
         longname: generateLongname(filename, size, time),
@@ -159,7 +159,7 @@ async function handleStat(
           ? response.data.content.length
           : 0
       const timestamp = getSecondsFromMs(
-        response.data.updatedAt instanceof Date
+        isValidDate(response.data.updatedAt)
           ? response.data.updatedAt.getTime()
           : Date.now(),
       )

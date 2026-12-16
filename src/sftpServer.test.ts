@@ -172,6 +172,61 @@ test(
   },
 )
 
+test(
+  'should leave items with an invalid date out of a directory listing',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3109
+    const invalidFile = {
+      ...file,
+      id: 'file2.csv',
+      updatedAt: new Date('nope'),
+    }
+    const dispatch = sinon
+      .stub()
+      .resolves({ status: 'ok', data: [file, invalidFile] })
+    const login = sinon.stub().resolves({ dispatch, ident: { id: 'johnf' } })
+    const onError = sinon.stub()
+    const client = new FtpClient()
+    client.on('error', () => undefined)
+
+    const server = createSftpServer(privateKey, login, onError)
+    await startServer(server, port)
+    t.after(endClientAndCloseServer(client, server))
+    await client.connect(createFtpOptions(port))
+    const response = await client.list('/')
+
+    assert.deepEqual(
+      response.map((item) => item.name),
+      ['file1.csv'],
+    )
+    assert.equal(onError.callCount, 0)
+  },
+)
+
+test(
+  'should stat a file with an invalid date with the current time',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3110
+    const invalidFile = { ...file, updatedAt: new Date('nope') }
+    const dispatch = sinon.stub().resolves({ status: 'ok', data: invalidFile })
+    const login = sinon.stub().resolves({ dispatch, ident: { id: 'johnf' } })
+    const client = new FtpClient()
+    client.on('error', () => undefined)
+    const before = Math.floor(Date.now() / 1000) * 1000
+
+    const server = createSftpServer(privateKey, login)
+    await startServer(server, port)
+    t.after(endClientAndCloseServer(client, server))
+    await client.connect(createFtpOptions(port))
+    const stats = await client.stat('/file1.csv')
+
+    assert.ok(stats.modifyTime >= before, `modifyTime ${stats.modifyTime}`)
+    assert.ok(stats.accessTime >= before, `accessTime ${stats.accessTime}`)
+  },
+)
+
 // Tests -- dispatch throwing
 
 const actionsWithThrowingDispatch = [
