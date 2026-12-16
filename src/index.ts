@@ -8,6 +8,8 @@ import type { Transporter } from 'integreat'
 
 export { createSftpServer } from './sftpServer.js'
 export type {
+  ErrorContext,
+  ErrorHandler,
   FileItem,
   IncomingAccess,
   IncomingOptions,

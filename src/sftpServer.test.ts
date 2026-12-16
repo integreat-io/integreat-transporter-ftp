@@ -102,19 +102,49 @@ test(
 
 test('should reject login when login throws', { timeout: 5000 }, async (t) => {
   const port = 3102
-  const login = sinon.stub().rejects(new Error('Service is down'))
+  const loginError = new Error('Service is down')
+  const login = sinon.stub().rejects(loginError)
+  const onError = sinon.stub()
   const client = new FtpClient()
   client.on('error', () => undefined)
-  const consoleStub = sinon.stub(console, 'error')
-  t.after(() => consoleStub.restore())
 
-  const server = createSftpServer(privateKey, login)
+  const server = createSftpServer(privateKey, login, onError)
   await startServer(server, port)
   t.after(endClientAndCloseServer(client, server))
 
   await assert.rejects(client.connect(createFtpOptions(port)))
   assert.equal(login.callCount, 1)
+  assert.equal(onError.callCount, 1)
+  const [error, context] = onError.args[0]
+  assert.equal(error.message, 'SFTP login failed for user johnf')
+  assert.equal(error.cause, loginError)
+  assert.equal(context.username, 'johnf')
+  assert.equal(typeof context.ip, 'string')
 })
+
+test(
+  'should log errors to the console when no onError is given',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3108
+    const login = sinon.stub().rejects(new Error('Service is down'))
+    const client = new FtpClient()
+    client.on('error', () => undefined)
+    const consoleStub = sinon.stub(console, 'error')
+    t.after(() => consoleStub.restore())
+
+    const server = createSftpServer(privateKey, login)
+    await startServer(server, port)
+    t.after(endClientAndCloseServer(client, server))
+
+    await assert.rejects(client.connect(createFtpOptions(port)))
+    assert.equal(consoleStub.callCount, 1)
+    assert.equal(
+      consoleStub.args[0][0],
+      '*** SFTP login failed for user johnf: Error: Service is down',
+    )
+  },
+)
 
 // Tests -- dispatch throwing
 
@@ -156,21 +186,25 @@ for (const { name, port, run, message } of actionsWithThrowingDispatch) {
     `should reply with failure to ${name} when dispatch throws`,
     { timeout: 5000 },
     async (t) => {
-      const dispatch = sinon.stub().rejects(new Error('Service is down'))
+      const dispatchError = new Error('Service is down')
+      const dispatch = sinon.stub().rejects(dispatchError)
       const login = sinon.stub().resolves({ dispatch, host: 'localhost', port })
       const client = new FtpClient()
       client.on('error', () => undefined)
-      const consoleStub = sinon.stub(console, 'error')
-      t.after(() => consoleStub.restore())
+      const onError = sinon.stub()
 
-      const server = createSftpServer(privateKey, login)
+      const server = createSftpServer(privateKey, login, onError)
       await startServer(server, port)
       t.after(endClientAndCloseServer(client, server))
       await client.connect(createFtpOptions(port))
 
       await assert.rejects(run(client), { message })
       assert.equal(dispatch.callCount, 1)
-      assert.equal(consoleStub.callCount, 1)
+      assert.equal(onError.callCount, 1)
+      const [error, context] = onError.args[0]
+      assert.match(error.message, /^SFTP request \d+ failed$/)
+      assert.equal(error.cause, dispatchError)
+      assert.equal(context.username, 'johnf')
     },
   )
 }

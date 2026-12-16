@@ -9,7 +9,13 @@ import ssh2, {
 } from 'ssh2'
 import debugFn from 'debug'
 import type { Dispatch, Ident } from 'integreat'
-import type { IncomingAccess, Login, SessionOptions } from './types.js'
+import type {
+  ErrorContext,
+  ErrorHandler,
+  IncomingAccess,
+  Login,
+  SessionOptions,
+} from './types.js'
 import { isObject, isNotEmpty } from './utils/is.js'
 
 const debug = debugFn('integreat:transporter:ftp')
@@ -170,24 +176,32 @@ async function handleStat(
   }
 }
 
+type ReportError = (message: string, err: unknown) => void
+
+const logError: ErrorHandler = (error) =>
+  console.error(`*** ${error.message}: ${error.cause}`)
+
+const reportError =
+  (onError: ErrorHandler, context: ErrorContext): ReportError =>
+  (message, err) =>
+    onError(new Error(message, { cause: err }), context)
+
 const replyFailureOnError =
   <Args extends unknown[]>(
     sftp: ssh2.SFTPWrapper,
+    report: ReportError,
     handler: (reqID: number, ...args: Args) => Promise<void>,
   ) =>
   (reqID: number, ...args: Args) =>
     handler(reqID, ...args).catch((err: unknown) => {
-      console.error(`*** SFTP request ${reqID} failed: ${err}`)
+      report(`SFTP request ${reqID} failed`, err)
       sftp.status(reqID, STATUS_CODE.FAILURE)
     })
 
-const startSftpSession = ({
-  dispatch,
-  host,
-  port,
-  ident,
-  access = { GET: true },
-}: SessionOptions) =>
+const startSftpSession = (
+  { dispatch, host, port, ident, access = { GET: true } }: SessionOptions,
+  report: ReportError,
+) =>
   function startSftpSession(
     acceptSftp: AcceptSftpConnection,
     _rejectSftp: RejectConnection,
@@ -208,30 +222,34 @@ const startSftpSession = ({
       })
       .on(
         'READ',
-        replyFailureOnError(sftp, async (reqID, handle, offset, length) => {
-          const path = handle.toString()
-          debug(`SFTP READ ${path} from ${offset} to ${length} (${reqID})`)
+        replyFailureOnError(
+          sftp,
+          report,
+          async (reqID, handle, offset, length) => {
+            const path = handle.toString()
+            debug(`SFTP READ ${path} from ${offset} to ${length} (${reqID})`)
 
-          if (offset === 0) {
-            const response = await dispatch(
-              createGetFile(path, host, port, ident),
-            )
-            if (
-              response.status === 'ok' &&
-              isObject(response.data) &&
-              typeof response.data.content === 'string'
-            ) {
-              const file = Buffer.from(response.data.content)
-              sftp.data(reqID, file)
-            } else if (response.status === 'notfound') {
-              sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
+            if (offset === 0) {
+              const response = await dispatch(
+                createGetFile(path, host, port, ident),
+              )
+              if (
+                response.status === 'ok' &&
+                isObject(response.data) &&
+                typeof response.data.content === 'string'
+              ) {
+                const file = Buffer.from(response.data.content)
+                sftp.data(reqID, file)
+              } else if (response.status === 'notfound') {
+                sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
+              } else {
+                sftp.status(reqID, STATUS_CODE.FAILURE)
+              }
             } else {
-              sftp.status(reqID, STATUS_CODE.FAILURE)
+              sftp.status(reqID, STATUS_CODE.EOF)
             }
-          } else {
-            sftp.status(reqID, STATUS_CODE.EOF)
-          }
-        }),
+          },
+        ),
       )
       .on('WRITE', (reqID, handle) => {
         const path = handle.toString()
@@ -240,7 +258,7 @@ const startSftpSession = ({
       })
       .on(
         'FSTAT',
-        replyFailureOnError(sftp, async (reqID, handle) => {
+        replyFailureOnError(sftp, report, async (reqID, handle) => {
           const path = handle.toString()
           debug(`SFTP FSTAT ${path} (${reqID})`)
           await handleStat(
@@ -271,7 +289,7 @@ const startSftpSession = ({
       })
       .on(
         'READDIR',
-        replyFailureOnError(sftp, async (reqID, handle) => {
+        replyFailureOnError(sftp, report, async (reqID, handle) => {
           const path = handle.toString()
           debug(`SFTP READDIR ${path} (${reqID})`)
           const key = `READDIR|${path}`
@@ -301,7 +319,7 @@ const startSftpSession = ({
       )
       .on(
         'LSTAT',
-        replyFailureOnError(sftp, async (reqID, path) => {
+        replyFailureOnError(sftp, report, async (reqID, path) => {
           debug(`SFTP LSTAT ${path} (${reqID})`)
           // LSTAT expects stat on the link (not the file it's linking to), but as
           // we don't deal with links, it's the same as STAT for us
@@ -319,7 +337,7 @@ const startSftpSession = ({
       )
       .on(
         'STAT',
-        replyFailureOnError(sftp, async (reqID, path) => {
+        replyFailureOnError(sftp, report, async (reqID, path) => {
           debug(`SFTP STAT ${path} (${reqID})`)
           // STAT expects stat on the file a link is linking to, but as we don't
           // deal with links, it's the same as LSTAT for us
@@ -337,7 +355,7 @@ const startSftpSession = ({
       )
       .on(
         'REMOVE',
-        replyFailureOnError(sftp, async (reqID, path) => {
+        replyFailureOnError(sftp, report, async (reqID, path) => {
           debug(`SFTP REMOVE ${path} (${reqID})`)
 
           const response = await dispatch(
@@ -385,13 +403,14 @@ const startSftpSession = ({
         sftp.end()
       })
       .on('error', (err: unknown) => {
-        console.error(`*** SFTP error occurred: ${err}`)
+        report('SFTP session error occurred', err)
       })
   }
 
 async function loginClient(
   ctx: AuthContext,
   login: Login,
+  report: ReportError,
 ): Promise<SessionOptions | undefined> {
   if (ctx.method !== 'password') {
     ctx.reject(['password'])
@@ -406,15 +425,19 @@ async function loginClient(
     }
     debug(`Login rejected for user ${ctx.username}`)
   } catch (err) {
-    console.error(`*** SFTP login failed for user ${ctx.username}: ${err}`)
+    report(`SFTP login failed for user ${ctx.username}`, err)
   }
   ctx.reject()
   return undefined
 }
 
-const setupSftpConnection = (login: Login): ServerConnectionListener =>
+const setupSftpConnection = (
+  login: Login,
+  onError: ErrorHandler,
+): ServerConnectionListener =>
   function createSftpConnection(client, info) {
     debug(`SFTP connection requested by ${info.ip}`)
+    let username: string | undefined = undefined
     let options: SessionOptions | undefined = undefined
 
     client
@@ -422,28 +445,35 @@ const setupSftpConnection = (login: Login): ServerConnectionListener =>
         debug(
           `User ${ctx.username} attempting to authenticate with method= ${ctx.method}`,
         )
-        options = await loginClient(ctx, login)
+        username = ctx.username
+        options = await loginClient(
+          ctx,
+          login,
+          reportError(onError, { ip: info.ip, username }),
+        )
       })
       .on('ready', function startListening() {
         debug('SFTP Client authenticated')
-        client
-          .on('session', (acceptSession, rejectSession) => {
-            if (!options) {
-              rejectSession()
-              return
-            }
-            const session = acceptSession()
-            if (!session) {
-              client.end()
-              return
-            }
+        client.on('session', (acceptSession, rejectSession) => {
+          if (!options) {
+            rejectSession()
+            return
+          }
+          const session = acceptSession()
+          if (!session) {
+            client.end()
+            return
+          }
 
-            debug('SFTP session started!')
-            session.on('sftp', startSftpSession(options))
-          })
-          .on('error', (err) => {
-            console.error(`*** SFTP client error occurred: ${err}`)
-          })
+          debug('SFTP session started!')
+          session.on(
+            'sftp',
+            startSftpSession(
+              options,
+              reportError(onError, { ip: info.ip, username }),
+            ),
+          )
+        })
       })
       .on('close', () => {
         debug('SFTP connection closed')
@@ -456,17 +486,26 @@ const setupSftpConnection = (login: Login): ServerConnectionListener =>
         debug('SFTP client disconnected')
       })
       .on('error', (err) => {
-        console.error(`*** SFTP connection error occurred: ${err}`)
+        reportError(onError, { ip: info.ip, username })(
+          'SFTP connection error occurred',
+          err,
+        )
       })
   }
 
 /**
  * Create an SFTP server that serves files through the dispatch function the
  * `login` function returns for each connection. The server is not started.
+ * Errors are passed to `onError`, or logged to the console when it is not
+ * given.
  */
-export function createSftpServer(privateKey: string, login: Login): Server {
+export function createSftpServer(
+  privateKey: string,
+  login: Login,
+  onError: ErrorHandler = logError,
+): Server {
   return new ssh2.Server(
     prepareFtpOptions(privateKey),
-    setupSftpConnection(login),
+    setupSftpConnection(login, onError),
   )
 }

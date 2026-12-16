@@ -25,6 +25,17 @@ export type Login = (
   password: string,
 ) => Promise<SessionOptions | undefined>
 
+export interface ErrorContext {
+  ip: string
+  username?: string
+}
+
+/**
+ * Receives errors from SFTP connections and sessions. The original error is
+ * set as `cause` on `error`.
+ */
+export type ErrorHandler = (error: Error, context: ErrorContext) => void
+
 export interface IncomingOptions extends Record<string, unknown> {
   host?: string
   port?: number
