@@ -85,6 +85,14 @@ const createDeleteFile = (
 
 const prepareFtpOptions = (privateKey: string) => ({
   hostKeys: [privateKey],
+  // ssh2 offers group exchange by default, but has no server implementation of it
+  algorithms: {
+    kex: {
+      append: [],
+      prepend: [],
+      remove: ['diffie-hellman-group-exchange-sha256' as const],
+    },
+  },
 })
 
 // `toUTCString()` has the fixed format 'Sun, 19 Mar 2023 13:04:53 GMT'

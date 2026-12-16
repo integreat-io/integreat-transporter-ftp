@@ -83,6 +83,35 @@ test(
 )
 
 test(
+  'should connect clients that prefer group exchange key exchange',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3121
+    const dispatch = sinon.stub().resolves({ status: 'ok', data: file })
+    const login = sinon.stub().resolves({ dispatch, ident: { id: 'johnf' } })
+    const client = new FtpClient()
+    client.on('error', () => undefined)
+    const options = {
+      ...createFtpOptions(port),
+      algorithms: {
+        kex: [
+          'diffie-hellman-group-exchange-sha256' as const,
+          'ecdh-sha2-nistp256' as const,
+        ],
+      },
+    }
+
+    const server = createSftpServer(privateKey, login)
+    await startServer(server, port)
+    t.after(endClientAndCloseServer(client, server))
+    await client.connect(options)
+    const response = await client.get('/entries/file1.csv')
+
+    assert.equal(response.toString(), file.content)
+  },
+)
+
+test(
   'should leave host and port out of the action when login returns none',
   { timeout: 5000 },
   async (t) => {
