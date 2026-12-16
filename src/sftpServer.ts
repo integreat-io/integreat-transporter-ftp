@@ -241,7 +241,6 @@ const startSftpSession = ({
       .on(
         'FSTAT',
         replyFailureOnError(sftp, async (reqID, handle) => {
-          // TODO: Write test for FSTAT! Not possible at the moment because it's not supported in the FTP client we're using in the tests
           const path = handle.toString()
           debug(`SFTP FSTAT ${path} (${reqID})`)
           await handleStat(

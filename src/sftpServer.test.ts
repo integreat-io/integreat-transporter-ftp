@@ -6,6 +6,7 @@ import type { Server } from 'ssh2'
 
 import { createSftpServer } from './sftpServer.js'
 import { privateKey } from './tests/privateKey.js'
+import { fstat } from './tests/fstat.js'
 
 // Setup
 
@@ -141,6 +142,12 @@ const actionsWithThrowingDispatch = [
     port: 3106,
     run: (client: FtpClient) => client.delete('/file1.csv'),
     message: 'delete: Failure /file1.csv',
+  },
+  {
+    name: 'fstat',
+    port: 3107,
+    run: (client: FtpClient) => fstat(client, '/file1.csv'),
+    message: 'Failure',
   },
 ]
 

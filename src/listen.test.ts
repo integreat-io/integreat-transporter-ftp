@@ -8,6 +8,7 @@ import listen from './listen.js'
 import stopListening from './stopListening.js'
 import type { Connection } from './types.js'
 import { privateKey } from './tests/privateKey.js'
+import { fstat } from './tests/fstat.js'
 
 // Setup
 
@@ -803,6 +804,81 @@ test(
     assert.equal(dispatch.callCount, 1)
     assert.deepEqual(dispatch.args[0][0], expectedAction)
     assert.deepEqual(response, expected)
+  },
+)
+
+test(
+  'should respond to incoming FSTAT request for file on root',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3044
+    const dispatch = sinon.stub().resolves({ status: 'ok', data: files[0] })
+    const connection = {
+      status: 'ok',
+      incoming: { host: 'localhost', port, privateKey },
+    }
+    const options = createFtpOptions(port)
+    const client = new FtpClient()
+    client.on('error', console.error)
+    const path = '/file1.csv'
+    const expectedAction = {
+      type: 'GET',
+      payload: {
+        path: '/',
+        id: 'file1.csv',
+        host: 'localhost',
+        port,
+      },
+      meta: { ident: { id: 'userFromIntegreat' } },
+    }
+
+    const ret = await listen(dispatch, connection, authenticate)
+    t.after(endClientAndStopListening(client, connection))
+    await assert.doesNotReject(client.connect(options))
+    const response = await fstat(client, path)
+
+    assert.equal(ret.status, 'ok', ret.error)
+    assert.equal(dispatch.callCount, 1)
+    assert.deepEqual(dispatch.args[0][0], expectedAction)
+    assert.equal(response.mode, 0o100444)
+    assert.equal(response.uid, 1000)
+    assert.equal(response.gid, 1000)
+    assert.equal(response.size, 26)
+    assert.equal(response.isFile(), true)
+    assert.equal(response.mtime, 1679231094)
+    assert.equal(response.atime, 1679231094)
+  },
+)
+
+test(
+  'should respond to incoming FSTAT request for root directory',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3045
+    const dispatch = sinon.stub().resolves({ status: 'ok', data: null })
+    const connection = {
+      status: 'ok',
+      incoming: { host: 'localhost', port, privateKey },
+    }
+    const options = createFtpOptions(port)
+    const client = new FtpClient()
+    client.on('error', console.error)
+    const path = '/'
+
+    const before = Math.round(Date.now() / 1000)
+    const ret = await listen(dispatch, connection, authenticate)
+    t.after(endClientAndStopListening(client, connection))
+    await assert.doesNotReject(client.connect(options))
+    const response = await fstat(client, path, true)
+    const after = Math.round(Date.now() / 1000)
+
+    assert.equal(ret.status, 'ok', ret.error)
+    assert.equal(dispatch.callCount, 0)
+    assert.equal(response.mode, 0o40444)
+    assert.equal(response.size, 0)
+    assert.equal(response.isDirectory(), true)
+    assert.equal(response.mtime >= before, true)
+    assert.equal(response.mtime <= after, true)
   },
 )
 
