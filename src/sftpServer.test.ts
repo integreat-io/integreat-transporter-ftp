@@ -83,6 +83,32 @@ test(
 )
 
 test(
+  'should leave host and port out of the action when login returns none',
+  { timeout: 5000 },
+  async (t) => {
+    const port = 3120
+    const dispatch = sinon.stub().resolves({ status: 'ok', data: file })
+    const login = sinon.stub().resolves({ dispatch, ident: { id: 'johnf' } })
+    const client = new FtpClient()
+    client.on('error', () => undefined)
+    const expectedAction = {
+      type: 'GET',
+      payload: { path: '/entries', id: 'file1.csv' },
+      meta: { ident: { id: 'johnf' } },
+    }
+
+    const server = createSftpServer(privateKey, login)
+    await startServer(server, port)
+    t.after(endClientAndCloseServer(client, server))
+    await client.connect(createFtpOptions(port))
+    await client.get('/entries/file1.csv')
+
+    assert.equal(dispatch.callCount, 1)
+    assert.deepEqual(dispatch.args[0][0], expectedAction)
+  },
+)
+
+test(
   'should reject login when login returns undefined',
   { timeout: 5000 },
   async (t) => {

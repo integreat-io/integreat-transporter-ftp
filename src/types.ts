@@ -10,8 +10,8 @@ export interface IncomingAccess {
 
 export interface SessionOptions {
   dispatch: Dispatch
-  host: string
-  port: number
+  host?: string
+  port?: number
   ident?: Ident
   access?: IncomingAccess
 }

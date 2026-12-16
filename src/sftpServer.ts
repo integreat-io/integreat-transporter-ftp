@@ -45,36 +45,41 @@ const getSecondsFromMs = (ms: number) => Math.round(ms / 1000)
 // path '/'
 const isDirectory = (path: string) => path === '/'
 
+// The host and port to set on the payload of the actions of a session
+type HostAndPort = Pick<SessionOptions, 'host' | 'port'>
+
+const hostAndPortFrom = ({ host, port }: SessionOptions): HostAndPort => ({
+  ...(host === undefined ? {} : { host }),
+  ...(port === undefined ? {} : { port }),
+})
+
 const createGetDirectory = (
   path: string,
-  host: string,
-  port: number,
+  hostAndPort: HostAndPort,
   ident?: Ident,
 ) => ({
   type: 'GET',
-  payload: { path, host, port },
+  payload: { path, ...hostAndPort },
   meta: { ident },
 })
 
 const createGetFile = (
   path: string,
-  host: string,
-  port: number,
+  hostAndPort: HostAndPort,
   ident?: Ident,
 ) => ({
   type: 'GET',
-  payload: { ...splitPathAndFilename(path), host, port },
+  payload: { ...splitPathAndFilename(path), ...hostAndPort },
   meta: { ident },
 })
 
 const createDeleteFile = (
   path: string,
-  host: string,
-  port: number,
+  hostAndPort: HostAndPort,
   ident?: Ident,
 ) => ({
   type: 'DELETE',
-  payload: { ...splitPathAndFilename(path), host, port },
+  payload: { ...splitPathAndFilename(path), ...hostAndPort },
   meta: { ident },
 })
 
@@ -132,8 +137,7 @@ async function handleStat(
   path: string,
   sftp: ssh2.SFTPWrapper,
   dispatch: Dispatch,
-  host: string,
-  port: number,
+  hostAndPort: HostAndPort,
   ident: Ident | undefined,
   access: IncomingAccess,
 ) {
@@ -148,7 +152,7 @@ async function handleStat(
       mtime: timestampSeconds,
     })
   } else {
-    const response = await dispatch(createGetFile(path, host, port, ident))
+    const response = await dispatch(createGetFile(path, hostAndPort, ident))
     if (response.status === 'ok' && isObject(response.data)) {
       const size =
         typeof response.data.content === 'string'
@@ -198,15 +202,14 @@ const replyFailureOnError =
       sftp.status(reqID, STATUS_CODE.FAILURE)
     })
 
-const startSftpSession = (
-  { dispatch, host, port, ident, access = { GET: true } }: SessionOptions,
-  report: ReportError,
-) =>
+const startSftpSession = (options: SessionOptions, report: ReportError) =>
   function startSftpSession(
     acceptSftp: AcceptSftpConnection,
     _rejectSftp: RejectConnection,
   ) {
     debug('Client SFTP session')
+    const { dispatch, ident, access = { GET: true } } = options
+    const hostAndPort = hostAndPortFrom(options)
     const sftp = acceptSftp()
 
     const status = new Map<string, boolean>()
@@ -231,7 +234,7 @@ const startSftpSession = (
 
             if (offset === 0) {
               const response = await dispatch(
-                createGetFile(path, host, port, ident),
+                createGetFile(path, hostAndPort, ident),
               )
               if (
                 response.status === 'ok' &&
@@ -266,8 +269,7 @@ const startSftpSession = (
             getRealPath(path),
             sftp,
             dispatch,
-            host,
-            port,
+            hostAndPort,
             ident,
             access,
           )
@@ -299,7 +301,7 @@ const startSftpSession = (
           if (!doneReading) {
             // Dispatch to get directory content
             const response = await dispatch(
-              createGetDirectory(path, host, port, ident),
+              createGetDirectory(path, hostAndPort, ident),
             )
             if (response.status === 'ok' && Array.isArray(response.data)) {
               sftp.name(
@@ -328,8 +330,7 @@ const startSftpSession = (
             getRealPath(path),
             sftp,
             dispatch,
-            host,
-            port,
+            hostAndPort,
             ident,
             access,
           )
@@ -346,8 +347,7 @@ const startSftpSession = (
             getRealPath(path),
             sftp,
             dispatch,
-            host,
-            port,
+            hostAndPort,
             ident,
             access,
           )
@@ -359,7 +359,7 @@ const startSftpSession = (
           debug(`SFTP REMOVE ${path} (${reqID})`)
 
           const response = await dispatch(
-            createDeleteFile(getRealPath(path), host, port, ident),
+            createDeleteFile(getRealPath(path), hostAndPort, ident),
           )
           if (response.status === 'ok') {
             sftp.status(reqID, STATUS_CODE.OK)
