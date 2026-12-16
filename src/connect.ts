@@ -18,7 +18,7 @@ const extractAuth = (auth: Record<string, unknown> | null) =>
 
 const prepareOptions = (
   { host, baseUri, port }: ServiceOptions,
-  auth: Record<string, unknown> | null
+  auth: Record<string, unknown> | null,
 ) => ({
   ...extractAuth(auth),
   host: host || baseUri,
@@ -29,7 +29,7 @@ export default (Client = FtpClient) =>
   async function connect(
     options: ServiceOptions,
     auth: Record<string, unknown> | null,
-    connection: Connection | null = null
+    connection: Connection | null = null,
   ): Promise<Connection> {
     if (connection?.status === 'ok') {
       return connection
@@ -50,7 +50,7 @@ export default (Client = FtpClient) =>
         await client.connect(clientOptions as FtpClient.ConnectOptions) // Type hack to fix some outdated typing in FtpClient
         return client
       } catch (error) {
-        throw new Error(`Connection failed. ${error}`)
+        throw new Error(`Connection failed. ${error}`, { cause: error })
       }
     }
 

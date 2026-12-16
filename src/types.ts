@@ -1,4 +1,5 @@
 import FtpClient from 'ssh2-sftp-client'
+import type { Server, Connection as SshConnection } from 'ssh2'
 import type { Connection as BaseConnection } from 'integreat'
 
 export interface IncomingAccess {
@@ -27,6 +28,8 @@ export interface ServiceOptions extends Record<string, unknown> {
 export interface Connection extends BaseConnection {
   connect?: () => Promise<FtpClient>
   incoming?: IncomingOptions
+  server?: Server
+  clients?: Set<SshConnection>
 }
 
 export interface FileItem {

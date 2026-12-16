@@ -1,4 +1,5 @@
-import test from 'ava'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 import FtpClient from 'ssh2-sftp-client'
 import { SFTPWrapper } from 'ssh2'
 
@@ -6,7 +7,7 @@ import connect from './connect.js'
 
 // Tests -- outgoing
 
-test('should return connection with connect function', async (t) => {
+test('should return connection with connect function', async () => {
   const options = {
     host: 'server.test',
     port: 22,
@@ -17,11 +18,11 @@ test('should return connection with connect function', async (t) => {
 
   const ret = await connect(FtpClient)(options, auth, connection)
 
-  t.is(ret.status, 'ok')
-  t.is(typeof ret.connect, 'function')
+  assert.equal(ret.status, 'ok')
+  assert.equal(typeof ret.connect, 'function')
 })
 
-test('should return client when calling connect()', async (t) => {
+test('should return client when calling connect()', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -43,14 +44,14 @@ test('should return client when calling connect()', async (t) => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect!()
+  const client = await ret.connect?.()
 
-  t.is(ret.status, 'ok')
-  t.true(client instanceof MockClient)
-  t.deepEqual(calledOptions, expectedOptions)
+  assert.equal(ret.status, 'ok')
+  assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
 })
 
-test('should treat baseUri as an alias of host', async (t) => {
+test('should treat baseUri as an alias of host', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -72,14 +73,14 @@ test('should treat baseUri as an alias of host', async (t) => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect!()
+  const client = await ret.connect?.()
 
-  t.is(ret.status, 'ok')
-  t.true(client instanceof MockClient)
-  t.deepEqual(calledOptions, expectedOptions)
+  assert.equal(ret.status, 'ok')
+  assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
 })
 
-test('should connect with auth', async (t) => {
+test('should connect with auth', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -102,14 +103,14 @@ test('should connect with auth', async (t) => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect!()
+  const client = await ret.connect?.()
 
-  t.is(ret.status, 'ok')
-  t.true(client instanceof MockClient)
-  t.deepEqual(calledOptions, expectedOptions)
+  assert.equal(ret.status, 'ok')
+  assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
 })
 
-test('should cast port to number', async (t) => {
+test('should cast port to number', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -131,14 +132,14 @@ test('should cast port to number', async (t) => {
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect!()
+  const client = await ret.connect?.()
 
-  t.is(ret.status, 'ok')
-  t.true(client instanceof MockClient)
-  t.deepEqual(calledOptions, expectedOptions)
+  assert.equal(ret.status, 'ok')
+  assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
 })
 
-test('should return existing connection when given', async (t) => {
+test('should return existing connection when given', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -157,11 +158,11 @@ test('should return existing connection when given', async (t) => {
 
   const ret = await connect(MockClient)(options, auth, connection)
 
-  t.is(ret, connection)
-  t.is(calledOptions, null)
+  assert.equal(ret, connection)
+  assert.equal(calledOptions, null)
 })
 
-test('should connect and return new connection when given connection has an error', async (t) => {
+test('should connect and return new connection when given connection has an error', async () => {
   let calledOptions: FtpClient.ConnectOptions | null = null
   class MockClient extends FtpClient {
     async connect(options: FtpClient.ConnectOptions) {
@@ -183,16 +184,16 @@ test('should connect and return new connection when given connection has an erro
   }
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const client = await ret.connect!()
+  const client = await ret.connect?.()
 
-  t.is(ret.status, 'ok')
-  t.true(client instanceof MockClient)
-  t.deepEqual(calledOptions, expectedOptions)
+  assert.equal(ret.status, 'ok')
+  assert.equal(client instanceof MockClient, true)
+  assert.deepEqual(calledOptions, expectedOptions)
 })
 
-test('should throw when client.connect() throws', async (t) => {
+test('should throw when client.connect() throws', async () => {
   class MockClient extends FtpClient {
-    async connect(_options: FtpClient.ConnectOptions) {
+    async connect(_options: FtpClient.ConnectOptions): Promise<SFTPWrapper> {
       throw new Error('No more, please!')
     }
   }
@@ -206,15 +207,15 @@ test('should throw when client.connect() throws', async (t) => {
   const connection = null
 
   const ret = await connect(MockClient)(options, auth, connection)
-  const err = await t.throwsAsync(ret.connect!())
 
-  t.true(err instanceof Error)
-  t.is(err!.message, 'Connection failed. Error: No more, please!')
+  await assert.rejects(async () => ret.connect?.(), {
+    message: 'Connection failed. Error: No more, please!',
+  })
 })
 
 // Tests -- incoming
 
-test('should return connection for incoming', async (t) => {
+test('should return connection for incoming', async () => {
   const options = {
     incoming: { host: 'localhost', port: 22, privateKey: 'pr1v4t3!' },
   }
@@ -228,10 +229,10 @@ test('should return connection for incoming', async (t) => {
 
   const ret = await connect(FtpClient)(options, auth, connection)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })
 
-test('should return connection with connect function and incoming', async (t) => {
+test('should return connection with connect function and incoming', async () => {
   const options = {
     host: 'server.test',
     port: 22,
@@ -243,7 +244,7 @@ test('should return connection with connect function and incoming', async (t) =>
 
   const ret = await connect(FtpClient)(options, auth, connection)
 
-  t.is(ret.status, 'ok')
-  t.is(typeof ret.connect, 'function')
-  t.deepEqual(ret.incoming, options.incoming)
+  assert.equal(ret.status, 'ok')
+  assert.equal(typeof ret.connect, 'function')
+  assert.deepEqual(ret.incoming, options.incoming)
 })

@@ -4,6 +4,7 @@ import ssh2, {
   AcceptSftpConnection,
   RejectConnection,
   ServerConnectionListener,
+  Connection as SshConnection,
 } from 'ssh2'
 import debugFn from 'debug'
 import type { Dispatch, Ident, Response, AuthenticateExternal } from 'integreat'
@@ -34,10 +35,10 @@ const getRealPath = (path: string) =>
   path === '.' || path === '/.'
     ? '/'
     : path.startsWith('./')
-    ? path.slice(1)
-    : path.startsWith('/')
-    ? path
-    : `/${path}`
+      ? path.slice(1)
+      : path.startsWith('/')
+        ? path
+        : `/${path}`
 
 const getSecondsFromMs = (ms: number) => Math.round(ms / 1000)
 
@@ -446,6 +447,13 @@ const setupSftpServer = (
       })
   }
 
+const trackClient =
+  (clients: Set<SshConnection>): ServerConnectionListener =>
+  (client) => {
+    clients.add(client)
+    client.on('close', () => clients.delete(client))
+  }
+
 export default async function listen(
   dispatch: Dispatch,
   connection: Connection | null,
@@ -474,13 +482,17 @@ export default async function listen(
   }
 
   const options = prepareFtpOptions(privateKey)
+  const clients = new Set<SshConnection>()
+  const server = new ssh2.Server(
+    options,
+    setupSftpServer({ dispatch, host, port, access }, authenticate),
+  ).on('connection', trackClient(clients))
 
   return new Promise((resolve, _reject) => {
-    new ssh2.Server(
-      options,
-      setupSftpServer({ dispatch, host, port, access }, authenticate),
-    ).listen(port, host, function () {
+    server.listen(port, host, function () {
       debug('SFTP Listening on port ' + port)
+      connection.server = server
+      connection.clients = clients
       resolve({ status: 'ok' })
     })
   })

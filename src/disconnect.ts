@@ -1,7 +1,10 @@
+import stopListening from './stopListening.js'
 import { Connection } from './types.js'
 
 export default async function disconnect(
-  _connection: Connection | null
+  connection: Connection | null,
 ): Promise<void> {
-  return undefined
+  if (connection?.server) {
+    await stopListening(connection)
+  }
 }

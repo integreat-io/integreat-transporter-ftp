@@ -2,6 +2,7 @@ import prepareOptions from './prepareOptions.js'
 import connect from './connect.js'
 import send from './send.js'
 import listen from './listen.js'
+import stopListening from './stopListening.js'
 import disconnect from './disconnect.js'
 import type { Transporter } from 'integreat'
 
@@ -18,6 +19,8 @@ const ftpTransporter: Transporter = {
   send,
 
   listen,
+
+  stopListening,
 
   disconnect,
 }

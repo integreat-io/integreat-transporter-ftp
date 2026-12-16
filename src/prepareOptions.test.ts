@@ -1,4 +1,5 @@
-import test from 'ava'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
 import prepareOptions from './prepareOptions.js'
 
@@ -8,7 +9,7 @@ const serviceId = 'ftp'
 
 // Tests
 
-test('should return options with host, port, and path', (t) => {
+test('should return options with host, port, and path', () => {
   const options = {
     host: 'server.test',
     port: '22',
@@ -22,10 +23,10 @@ test('should return options with host, port, and path', (t) => {
 
   const ret = prepareOptions(options, serviceId)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })
 
-test('should extract host, port, and path from uri', (t) => {
+test('should extract host, port, and path from uri', () => {
   const options = {
     uri: 'sftp://server.test:22/folder/entry1.json',
   }
@@ -37,10 +38,10 @@ test('should extract host, port, and path from uri', (t) => {
 
   const ret = prepareOptions(options, serviceId)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })
 
-test('should extract root path as slash', (t) => {
+test('should extract root path as slash', () => {
   const options = {
     uri: 'sftp://server.test:22',
   }
@@ -52,10 +53,10 @@ test('should extract root path as slash', (t) => {
 
   const ret = prepareOptions(options, serviceId)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })
 
-test('should handle invalid uri', (t) => {
+test('should handle invalid uri', () => {
   const options = {
     uri: 'no uri',
   }
@@ -67,10 +68,10 @@ test('should handle invalid uri', (t) => {
 
   const ret = prepareOptions(options, serviceId)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })
 
-test('should include incoming options', (t) => {
+test('should include incoming options', () => {
   const options = {
     host: 'server.test',
     port: '22',
@@ -91,5 +92,5 @@ test('should include incoming options', (t) => {
 
   const ret = prepareOptions(options, serviceId)
 
-  t.deepEqual(ret, expected)
+  assert.deepEqual(ret, expected)
 })

@@ -17,7 +17,10 @@ const prepareIncoming = ({ host, port, privateKey }: IncomingOptions) => ({
   privateKey,
 })
 
-export default function (options: ServiceOptions, _serviceId: string): ServiceOptions {
+export default function (
+  options: ServiceOptions,
+  _serviceId: string,
+): ServiceOptions {
   const { uri, host, port, path, incoming } = options
   const nextOptions = {
     host,

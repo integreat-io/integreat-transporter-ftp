@@ -1,4 +1,5 @@
-import test from 'ava'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 import sinon from 'sinon'
 import FtpClient from 'ssh2-sftp-client'
 
@@ -41,14 +42,14 @@ const dirData = [
 
 // Tests
 
-test('should fetch data from ftp server', async (t) => {
+test('should fetch data from ftp server', async () => {
   const endStub = sinon.stub().resolves(true)
   const existsStub = sinon.stub().resolves('-')
   const getStub = sinon
     .stub()
     .resolves(Buffer.from('{"id":"ent1","title":"Entry 1"}'))
   const connect = async () =>
-    ({ exists: existsStub, get: getStub, end: endStub } as unknown as FtpClient)
+    ({ exists: existsStub, get: getStub, end: endStub }) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -65,16 +66,16 @@ test('should fetch data from ftp server', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'ok', ret.error)
-  t.is(existsStub.callCount, 1)
-  t.is(existsStub.args[0][0], '/folder/entry1.json')
-  t.is(getStub.callCount, 1)
-  t.is(getStub.args[0][0], '/folder/entry1.json')
-  t.deepEqual(ret.data, expectedData)
-  t.is(endStub.callCount, 1)
+  assert.equal(ret.status, 'ok', ret.error)
+  assert.equal(existsStub.callCount, 1)
+  assert.equal(existsStub.args[0][0], '/folder/entry1.json')
+  assert.equal(getStub.callCount, 1)
+  assert.equal(getStub.args[0][0], '/folder/entry1.json')
+  assert.deepEqual(ret.data, expectedData)
+  assert.equal(endStub.callCount, 1)
 })
 
-test('should fetch directory from ftp server', async (t) => {
+test('should fetch directory from ftp server', async () => {
   const existsStub = sinon.stub().resolves('d')
   const listStub = sinon.stub().resolves(dirData)
   const connect = async () =>
@@ -82,7 +83,7 @@ test('should fetch directory from ftp server', async (t) => {
       exists: existsStub,
       list: listStub,
       end: async () => undefined,
-    } as unknown as FtpClient)
+    }) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -121,21 +122,21 @@ test('should fetch directory from ftp server', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'ok', ret.error)
-  t.is(existsStub.callCount, 1)
-  t.is(existsStub.args[0][0], '/folder')
-  t.is(listStub.callCount, 1)
-  t.is(listStub.args[0][0], '/folder')
-  t.deepEqual(ret.data, expectedData)
+  assert.equal(ret.status, 'ok', ret.error)
+  assert.equal(existsStub.callCount, 1)
+  assert.equal(existsStub.args[0][0], '/folder')
+  assert.equal(listStub.callCount, 1)
+  assert.equal(listStub.args[0][0], '/folder')
+  assert.deepEqual(ret.data, expectedData)
 })
 
-test('should zap double slashes from ids', async (t) => {
+test('should zap double slashes from ids', async () => {
   const connect = async () =>
     ({
       exists: async () => 'd',
       list: async () => dirData,
       end: async () => undefined,
-    } as unknown as FtpClient)
+    }) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -174,14 +175,14 @@ test('should zap double slashes from ids', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'ok', ret.error)
-  t.deepEqual(ret.data, expectedData)
+  assert.equal(ret.status, 'ok', ret.error)
+  assert.deepEqual(ret.data, expectedData)
 })
 
-test('should return notfound when file does not exist', async (t) => {
+test('should return notfound when file does not exist', async () => {
   const existsStub = sinon.stub().resolves(false)
   const connect = async () =>
-    ({ exists: existsStub, end: async () => undefined } as unknown as FtpClient)
+    ({ exists: existsStub, end: async () => undefined }) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -197,16 +198,16 @@ test('should return notfound when file does not exist', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'notfound', ret.error)
-  t.is(typeof ret.error, 'string')
-  t.is(existsStub.callCount, 1)
-  t.is(existsStub.args[0][0], '/folder/entry0.json')
+  assert.equal(ret.status, 'notfound', ret.error)
+  assert.equal(typeof ret.error, 'string')
+  assert.equal(existsStub.callCount, 1)
+  assert.equal(existsStub.args[0][0], '/folder/entry0.json')
 })
 
-test('should return badresponse when file is of unknown type', async (t) => {
+test('should return badresponse when file is of unknown type', async () => {
   const existsStub = sinon.stub().resolves('u') // File type u doesn't exist
   const connect = async () =>
-    ({ exists: existsStub, end: async () => undefined } as unknown as FtpClient)
+    ({ exists: existsStub, end: async () => undefined }) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -222,14 +223,14 @@ test('should return badresponse when file is of unknown type', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badresponse', ret.error)
-  t.is(typeof ret.error, 'string')
-  t.is(existsStub.callCount, 1)
-  t.is(existsStub.args[0][0], '/folder/entry2.json')
+  assert.equal(ret.status, 'badresponse', ret.error)
+  assert.equal(typeof ret.error, 'string')
+  assert.equal(existsStub.callCount, 1)
+  assert.equal(existsStub.args[0][0], '/folder/entry2.json')
 })
 
-test('should return badrequest when no options', async (t) => {
-  const connect = async () => ({} as unknown as FtpClient)
+test('should return badrequest when no options', async () => {
+  const connect = async () => ({}) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -239,12 +240,12 @@ test('should return badrequest when no options', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return badrequest when no uri', async (t) => {
-  const connect = async () => ({} as unknown as FtpClient)
+test('should return badrequest when no uri', async () => {
+  const connect = async () => ({}) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -260,12 +261,12 @@ test('should return badrequest when no uri', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return badrequest when connection has error', async (t) => {
-  const connect = async () => ({} as unknown as FtpClient)
+test('should return badrequest when connection has error', async () => {
+  const connect = async () => ({}) as unknown as FtpClient
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -281,11 +282,11 @@ test('should return badrequest when connection has error', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return badrequest when no connection', async (t) => {
+test('should return badrequest when no connection', async () => {
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -301,11 +302,11 @@ test('should return badrequest when no connection', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return badrequest when no connect method', async (t) => {
+test('should return badrequest when no connect method', async () => {
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -321,11 +322,11 @@ test('should return badrequest when no connect method', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return error when connect method returns no client', async (t) => {
+test('should return error when connect method returns no client', async () => {
   const connect = async () => undefined as unknown as FtpClient // Type hack
   const action = {
     type: 'GET',
@@ -342,12 +343,12 @@ test('should return error when connect method returns no client', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'badrequest', ret.error)
-  t.is(typeof ret.error, 'string')
+  assert.equal(ret.status, 'badrequest', ret.error)
+  assert.equal(typeof ret.error, 'string')
 })
 
-test('should return noaction for SET action', async (t) => {
-  const connect = async () => ({} as unknown as FtpClient)
+test('should return noaction for SET action', async () => {
+  const connect = async () => ({}) as unknown as FtpClient
   const action = {
     type: 'SET',
     payload: { type: 'entry', data: { id: 'ent1' } },
@@ -363,7 +364,7 @@ test('should return noaction for SET action', async (t) => {
 
   const ret = await send(action, connection)
 
-  t.is(ret.status, 'noaction', ret.error)
+  assert.equal(ret.status, 'noaction', ret.error)
 })
 
 test.todo('should return badresponse when file is binary')

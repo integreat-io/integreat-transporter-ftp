@@ -42,9 +42,37 @@ async function fetchFile(path: string, client: FtpClient) {
   return { status: 'ok', data }
 }
 
+async function fetchByType(uri: string, client: FtpClient): Promise<Response> {
+  const fileType = await client.exists(uri)
+  switch (fileType) {
+    case false: {
+      const error = `Could not find '${uri}'`
+      logInfo(error)
+      return { status: 'notfound', error }
+    }
+    case 'd': {
+      logInfo(`Fetch FTP directory ${uri}`)
+      const response = await fetchDirectory(uri, client)
+      logInfo(`Fetched FTP directory ${uri}: ${JSON.stringify(response.data)}`)
+      return response
+    }
+    case '-': {
+      logInfo(`Fetch FTP file ${uri}`)
+      const response = await fetchFile(uri, client)
+      logInfo(`Fetched FTP file ${uri}: ${JSON.stringify(response.data)}`)
+      return response
+    }
+    default: {
+      const error = `FTP returned unknown file type '${fileType}'`
+      logInfo(error)
+      return { status: 'badresponse', error }
+    }
+  }
+}
+
 export default async function send(
   action: Action,
-  connection: Connection | null
+  connection: Connection | null,
 ): Promise<Response> {
   if (action.type !== 'GET') {
     const error = `FTP only supports GET for now. Attempted ${action.type}`
@@ -78,29 +106,7 @@ export default async function send(
     return { status: 'badrequest', error }
   }
 
-  const fileType = await client.exists(uri)
-  let response
-  switch (fileType) {
-    case false:
-      const error1 = `Could not find '${uri}'`
-      logInfo(error1)
-      response = { status: 'notfound', error: error1 }
-      break
-    case 'd':
-      logInfo(`Fetch FTP directory ${uri}`)
-      response = await fetchDirectory(uri, client)
-      logInfo(`Fetched FTP directory ${uri}: ${JSON.stringify(response.data)}`)
-      break
-    case '-':
-      logInfo(`Fetch FTP file ${uri}`)
-      response = await fetchFile(uri, client)
-      logInfo(`Fetched FTP file ${uri}: ${JSON.stringify(response.data)}`)
-      break
-    default:
-      const error2 = `FTP returned unknown file type '${fileType}'`
-      logInfo(error2)
-      response = { status: 'badresponse', error: error2 }
-  }
+  const response = await fetchByType(uri, client)
 
   await client.end()
 

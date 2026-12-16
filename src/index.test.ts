@@ -1,32 +1,34 @@
-import test from 'ava'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
 import transporter from './index.js'
 
 // Tests
 
-test('should be a transporter', (t) => {
-  t.is(typeof transporter.authentication, 'string')
-  t.is(typeof transporter.prepareOptions, 'function')
-  t.is(typeof transporter.connect, 'function')
-  t.is(typeof transporter.send, 'function')
-  t.is(typeof transporter.listen, 'function')
-  t.is(typeof transporter.disconnect, 'function')
+test('should be a transporter', () => {
+  assert.equal(typeof transporter.authentication, 'string')
+  assert.equal(typeof transporter.prepareOptions, 'function')
+  assert.equal(typeof transporter.connect, 'function')
+  assert.equal(typeof transporter.send, 'function')
+  assert.equal(typeof transporter.listen, 'function')
+  assert.equal(typeof transporter.stopListening, 'function')
+  assert.equal(typeof transporter.disconnect, 'function')
 })
 
-test('should have authentication string', (t) => {
-  t.is(transporter.authentication, 'asObject')
+test('should have authentication string', () => {
+  assert.equal(transporter.authentication, 'asObject')
 })
 
-test('connect should return connection object', async (t) => {
+test('connect should return connection object', async () => {
   const connection = { status: 'ok' }
 
   const ret = await transporter.connect({}, {}, connection, () => undefined)
 
-  t.deepEqual(ret, connection)
+  assert.deepEqual(ret, connection)
 })
 
-test('should do nothing when callling disconnect', async (t) => {
+test('should do nothing when callling disconnect', async () => {
   const ret = await transporter.disconnect(null)
 
-  t.is(ret, undefined)
+  assert.equal(ret, undefined)
 })
