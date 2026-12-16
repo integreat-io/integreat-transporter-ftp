@@ -1,12 +1,29 @@
 import FtpClient from 'ssh2-sftp-client'
 import type { Server, Connection as SshConnection } from 'ssh2'
-import type { Connection as BaseConnection } from 'integreat'
+import type { Connection as BaseConnection, Dispatch, Ident } from 'integreat'
 
 export interface IncomingAccess {
   GET?: boolean
   SET?: boolean
   DELETE?: boolean
 }
+
+export interface SessionOptions {
+  dispatch: Dispatch
+  host: string
+  port: number
+  ident?: Ident
+  access?: IncomingAccess
+}
+
+/**
+ * Returns the options for the SFTP session of a user, or `undefined` to
+ * reject the login.
+ */
+export type Login = (
+  username: string,
+  password: string,
+) => Promise<SessionOptions | undefined>
 
 export interface IncomingOptions extends Record<string, unknown> {
   host?: string

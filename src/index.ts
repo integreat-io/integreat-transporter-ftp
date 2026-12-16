@@ -6,6 +6,15 @@ import stopListening from './stopListening.js'
 import disconnect from './disconnect.js'
 import type { Transporter } from 'integreat'
 
+export { createSftpServer } from './sftpServer.js'
+export type {
+  FileItem,
+  IncomingAccess,
+  IncomingOptions,
+  Login,
+  SessionOptions,
+} from './types.js'
+
 /**
  * HTTP Transporter for Integreat
  */
