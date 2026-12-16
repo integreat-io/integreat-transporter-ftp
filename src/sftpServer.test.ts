@@ -114,3 +114,56 @@ test('should reject login when login throws', { timeout: 5000 }, async (t) => {
   await assert.rejects(client.connect(createFtpOptions(port)))
   assert.equal(login.callCount, 1)
 })
+
+// Tests -- dispatch throwing
+
+const actionsWithThrowingDispatch = [
+  {
+    name: 'list',
+    port: 3103,
+    run: (client: FtpClient) => client.list('/'),
+    message: 'list: Failure /',
+  },
+  {
+    name: 'get',
+    port: 3104,
+    run: (client: FtpClient) => client.get('/file1.csv'),
+    message: 'get: Failure /file1.csv',
+  },
+  {
+    name: 'stat',
+    port: 3105,
+    run: (client: FtpClient) => client.stat('/file1.csv'),
+    message: '_xstat: No such file: /file1.csv',
+  },
+  {
+    name: 'delete',
+    port: 3106,
+    run: (client: FtpClient) => client.delete('/file1.csv'),
+    message: 'delete: Failure /file1.csv',
+  },
+]
+
+for (const { name, port, run, message } of actionsWithThrowingDispatch) {
+  test(
+    `should reply with failure to ${name} when dispatch throws`,
+    { timeout: 5000 },
+    async (t) => {
+      const dispatch = sinon.stub().rejects(new Error('Service is down'))
+      const login = sinon.stub().resolves({ dispatch, host: 'localhost', port })
+      const client = new FtpClient()
+      client.on('error', () => undefined)
+      const consoleStub = sinon.stub(console, 'error')
+      t.after(() => consoleStub.restore())
+
+      const server = createSftpServer(privateKey, login)
+      await startServer(server, port)
+      t.after(endClientAndCloseServer(client, server))
+      await client.connect(createFtpOptions(port))
+
+      await assert.rejects(run(client), { message })
+      assert.equal(dispatch.callCount, 1)
+      assert.equal(consoleStub.callCount, 1)
+    },
+  )
+}

@@ -170,6 +170,17 @@ async function handleStat(
   }
 }
 
+const replyFailureOnError =
+  <Args extends unknown[]>(
+    sftp: ssh2.SFTPWrapper,
+    handler: (reqID: number, ...args: Args) => Promise<void>,
+  ) =>
+  (reqID: number, ...args: Args) =>
+    handler(reqID, ...args).catch((err: unknown) => {
+      console.error(`*** SFTP request ${reqID} failed: ${err}`)
+      sftp.status(reqID, STATUS_CODE.FAILURE)
+    })
+
 const startSftpSession = ({
   dispatch,
   host,
@@ -195,50 +206,56 @@ const startSftpSession = ({
         const handle = Buffer.from(getRealPath(path))
         sftp.handle(reqID, handle)
       })
-      .on('READ', async (reqID, handle, offset, length) => {
-        const path = handle.toString()
-        debug(`SFTP READ ${path} from ${offset} to ${length} (${reqID})`)
+      .on(
+        'READ',
+        replyFailureOnError(sftp, async (reqID, handle, offset, length) => {
+          const path = handle.toString()
+          debug(`SFTP READ ${path} from ${offset} to ${length} (${reqID})`)
 
-        if (offset === 0) {
-          const response = await dispatch(
-            createGetFile(path, host, port, ident),
-          )
-          if (
-            response.status === 'ok' &&
-            isObject(response.data) &&
-            typeof response.data.content === 'string'
-          ) {
-            const file = Buffer.from(response.data.content)
-            sftp.data(reqID, file)
-          } else if (response.status === 'notfound') {
-            sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
+          if (offset === 0) {
+            const response = await dispatch(
+              createGetFile(path, host, port, ident),
+            )
+            if (
+              response.status === 'ok' &&
+              isObject(response.data) &&
+              typeof response.data.content === 'string'
+            ) {
+              const file = Buffer.from(response.data.content)
+              sftp.data(reqID, file)
+            } else if (response.status === 'notfound') {
+              sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
+            } else {
+              sftp.status(reqID, STATUS_CODE.FAILURE)
+            }
           } else {
-            sftp.status(reqID, STATUS_CODE.FAILURE)
+            sftp.status(reqID, STATUS_CODE.EOF)
           }
-        } else {
-          sftp.status(reqID, STATUS_CODE.EOF)
-        }
-      })
+        }),
+      )
       .on('WRITE', (reqID, handle) => {
         const path = handle.toString()
         debug(`SFTP WRITE ${path} (${reqID})`)
         sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED)
       })
-      .on('FSTAT', async (reqID, handle) => {
-        // TODO: Write test for FSTAT! Not possible at the moment because it's not supported in the FTP client we're using in the tests
-        const path = handle.toString()
-        debug(`SFTP FSTAT ${path} (${reqID})`)
-        await handleStat(
-          reqID,
-          getRealPath(path),
-          sftp,
-          dispatch,
-          host,
-          port,
-          ident,
-          access,
-        )
-      })
+      .on(
+        'FSTAT',
+        replyFailureOnError(sftp, async (reqID, handle) => {
+          // TODO: Write test for FSTAT! Not possible at the moment because it's not supported in the FTP client we're using in the tests
+          const path = handle.toString()
+          debug(`SFTP FSTAT ${path} (${reqID})`)
+          await handleStat(
+            reqID,
+            getRealPath(path),
+            sftp,
+            dispatch,
+            host,
+            port,
+            ident,
+            access,
+          )
+        }),
+      )
       .on('FSETSTAT', (reqID, handle, attrs) => {
         const path = handle.toString()
         debug(`SFTP FSETSTAT ${path} (${reqID}) ${util.inspect(attrs)}`)
@@ -253,77 +270,89 @@ const startSftpSession = ({
         const handle = Buffer.from(getRealPath(path))
         sftp.handle(reqID, handle)
       })
-      .on('READDIR', async (reqID, handle) => {
-        const path = handle.toString()
-        debug(`SFTP READDIR ${path} (${reqID})`)
-        const key = `READDIR|${path}`
-        const doneReading = status.get(key)
-        status.set(key, !doneReading)
+      .on(
+        'READDIR',
+        replyFailureOnError(sftp, async (reqID, handle) => {
+          const path = handle.toString()
+          debug(`SFTP READDIR ${path} (${reqID})`)
+          const key = `READDIR|${path}`
+          const doneReading = status.get(key)
+          status.set(key, !doneReading)
 
-        if (!doneReading) {
-          // Dispatch to get directory content
-          const response = await dispatch(
-            createGetDirectory(path, host, port, ident),
-          )
-          if (response.status === 'ok' && Array.isArray(response.data)) {
-            sftp.name(
-              reqID,
-              response.data.map(contentToFileInfo).filter(isNotEmpty),
+          if (!doneReading) {
+            // Dispatch to get directory content
+            const response = await dispatch(
+              createGetDirectory(path, host, port, ident),
             )
+            if (response.status === 'ok' && Array.isArray(response.data)) {
+              sftp.name(
+                reqID,
+                response.data.map(contentToFileInfo).filter(isNotEmpty),
+              )
+            } else if (response.status === 'notfound') {
+              sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
+            } else {
+              sftp.status(reqID, STATUS_CODE.FAILURE)
+            }
+          } else {
+            // We're done reading and return EOF
+            sftp.status(reqID, STATUS_CODE.EOF)
+          }
+        }),
+      )
+      .on(
+        'LSTAT',
+        replyFailureOnError(sftp, async (reqID, path) => {
+          debug(`SFTP LSTAT ${path} (${reqID})`)
+          // LSTAT expects stat on the link (not the file it's linking to), but as
+          // we don't deal with links, it's the same as STAT for us
+          await handleStat(
+            reqID,
+            getRealPath(path),
+            sftp,
+            dispatch,
+            host,
+            port,
+            ident,
+            access,
+          )
+        }),
+      )
+      .on(
+        'STAT',
+        replyFailureOnError(sftp, async (reqID, path) => {
+          debug(`SFTP STAT ${path} (${reqID})`)
+          // STAT expects stat on the file a link is linking to, but as we don't
+          // deal with links, it's the same as LSTAT for us
+          await handleStat(
+            reqID,
+            getRealPath(path),
+            sftp,
+            dispatch,
+            host,
+            port,
+            ident,
+            access,
+          )
+        }),
+      )
+      .on(
+        'REMOVE',
+        replyFailureOnError(sftp, async (reqID, path) => {
+          debug(`SFTP REMOVE ${path} (${reqID})`)
+
+          const response = await dispatch(
+            createDeleteFile(getRealPath(path), host, port, ident),
+          )
+          if (response.status === 'ok') {
+            sftp.status(reqID, STATUS_CODE.OK)
           } else if (response.status === 'notfound') {
             sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
           } else {
             sftp.status(reqID, STATUS_CODE.FAILURE)
           }
-        } else {
-          // We're done reading and return EOF
-          sftp.status(reqID, STATUS_CODE.EOF)
-        }
-      })
-      .on('LSTAT', async (reqID, path) => {
-        debug(`SFTP LSTAT ${path} (${reqID})`)
-        // LSTAT expects stat on the link (not the file it's linking to), but as
-        // we don't deal with links, it's the same as STAT for us
-        await handleStat(
-          reqID,
-          getRealPath(path),
-          sftp,
-          dispatch,
-          host,
-          port,
-          ident,
-          access,
-        )
-      })
-      .on('STAT', async (reqID, path) => {
-        debug(`SFTP STAT ${path} (${reqID})`)
-        // STAT expects stat on the file a link is linking to, but as we don't
-        // deal with links, it's the same as LSTAT for us
-        await handleStat(
-          reqID,
-          getRealPath(path),
-          sftp,
-          dispatch,
-          host,
-          port,
-          ident,
-          access,
-        )
-      })
-      .on('REMOVE', async (reqID, path) => {
-        debug(`SFTP REMOVE ${path} (${reqID})`)
-
-        const response = await dispatch(
-          createDeleteFile(getRealPath(path), host, port, ident),
-        )
-        if (response.status === 'ok') {
-          sftp.status(reqID, STATUS_CODE.OK)
-        } else if (response.status === 'notfound') {
-          sftp.status(reqID, STATUS_CODE.NO_SUCH_FILE)
-        } else {
-          sftp.status(reqID, STATUS_CODE.FAILURE)
-        }
-      })
+        }),
+      )
       .on('RMDIR', (reqID, path) => {
         debug(`SFTP RMDIR ${path} (${reqID})`)
         sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED)
