@@ -76,28 +76,12 @@ const prepareFtpOptions = (privateKey: string) => ({
   hostKeys: [privateKey],
 })
 
-const months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
-
-const formatDateTime = (time: Date) =>
-  `${months[time.getUTCMonth()]} ${String(time.getUTCDate()).padStart(
-    2,
-    ' ',
-  )} ${String(time.getUTCHours()).padStart(2, '0')}:${String(
-    time.getUTCMinutes(),
-  ).padStart(2, '0')}`
+// `toUTCString()` has the fixed format 'Sun, 19 Mar 2023 13:04:53 GMT'
+function formatDateTime(time: Date) {
+  const [, , month, , clock] = time.toUTCString().split(' ')
+  const day = String(time.getUTCDate()).padStart(2, ' ')
+  return `${month} ${day} ${clock.slice(0, 5)}`
+}
 
 const generateLongname = (filename: string, size: number, time: Date) =>
   ['-r--r--r--  1 anon  anon ', size, formatDateTime(time), filename].join(' ')
