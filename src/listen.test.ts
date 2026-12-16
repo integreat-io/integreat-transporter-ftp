@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import sinon from 'sinon'
-import FtpClient from 'ssh2-sftp-client'
+import FtpClient, { type SftpConnectConfig } from 'ssh2-sftp-client'
 import type { Authentication } from 'integreat'
 
 import listen from './listen.js'
@@ -9,20 +9,15 @@ import stopListening from './stopListening.js'
 import type { Connection } from './types.js'
 import { privateKey } from './tests/privateKey.js'
 
-interface FtpClientWithLstat extends FtpClient {
-  lstat: (remotePath: string) => Promise<FtpClient.FileStats>
-}
-
 // Setup
 
-const createFtpOptions = (port: number) =>
-  ({
-    host: 'localhost',
-    port,
-    username: 'johnf',
-    password: 's3cr3t',
-    // debug: console.log,
-  }) as FtpClient.ConnectOptions
+const createFtpOptions = (port: number): SftpConnectConfig => ({
+  host: 'localhost',
+  port,
+  username: 'johnf',
+  password: 's3cr3t',
+  // debug: console.log,
+})
 
 const files = [
   {
@@ -802,7 +797,7 @@ test(
     const ret = await listen(dispatch, connection, authenticate)
     t.after(endClientAndStopListening(client, connection))
     await assert.doesNotReject(client.connect(options))
-    const response = await (client as FtpClientWithLstat).lstat(path) // TODO: Remove type hack when @types file for 'ssh2-sftp-client' is updated
+    const response = await client.lstat(path)
 
     assert.equal(ret.status, 'ok', ret.error)
     assert.equal(dispatch.callCount, 1)

@@ -51,8 +51,7 @@ test('should end connected clients', { timeout: 5000 }, async () => {
   const port = 3081
   const dispatch = sinon.stub().resolves({ status: 'ok', data: [] })
   const connection = createConnection(port)
-  const client = new FtpClient()
-  client.on('error', () => undefined)
+  const client = new FtpClient(undefined, {}) // Silence the client's default logging of the server ending the connection
   await listen(dispatch, connection, authenticate)
   await client.connect(ftpOptions(port))
 

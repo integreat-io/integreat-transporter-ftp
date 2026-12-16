@@ -1,11 +1,11 @@
-import FtpClient from 'ssh2-sftp-client'
+import FtpClient, { type FileInfo } from 'ssh2-sftp-client'
 import debug from 'debug'
 import type { Action, Response } from 'integreat'
 import type { Connection } from './types.js'
 
 const logInfo = debug('integreat:transporter:ftp')
 
-function mapType(type: '-' | 'd' | 'l') {
+function mapType(type: string) {
   switch (type) {
     case '-':
       return 'file'
@@ -23,7 +23,7 @@ const removeTrailingSlash = (path: string) =>
 
 const prepareFileData =
   (path: string) =>
-  ({ name, type, size, modifyTime }: FtpClient.FileInfo) => ({
+  ({ name, type, size, modifyTime }: FileInfo) => ({
     id: `${removeTrailingSlash(path)}/${name}`,
     name,
     type: mapType(type),

@@ -13,7 +13,7 @@ SFTP server for others to fetch from (and delete files).
 
 ### Prerequisits
 
-Requires node v18 and Integreat v1.0.
+Requires node v22.12 and Integreat v1.0.
 
 ### Installing and using
 

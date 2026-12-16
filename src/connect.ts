@@ -1,5 +1,14 @@
-import FtpClient from 'ssh2-sftp-client'
+import FtpClient, { type GlobalCallbacks } from 'ssh2-sftp-client'
+import debug from 'debug'
 import { ServiceOptions, Connection } from './types.js'
+
+const logInfo = debug('integreat:transporter:ftp')
+
+const clientEventCallbacks: GlobalCallbacks = {
+  error: (error: Error) => logInfo(`FTP client error: ${error.message}`),
+  end: () => logInfo('FTP client connection ended'),
+  close: () => logInfo('FTP client connection closed'),
+}
 
 const removeKeyAndSecret = ({
   key,
@@ -45,9 +54,9 @@ export default (Client = FtpClient) =>
     }
 
     const connectFn = async () => {
-      const client = new Client()
+      const client = new Client(undefined, clientEventCallbacks)
       try {
-        await client.connect(clientOptions as FtpClient.ConnectOptions) // Type hack to fix some outdated typing in FtpClient
+        await client.connect(clientOptions)
         return client
       } catch (error) {
         throw new Error(`Connection failed. ${error}`, { cause: error })

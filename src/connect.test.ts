@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import FtpClient from 'ssh2-sftp-client'
+import FtpClient, { type SftpConnectConfig } from 'ssh2-sftp-client'
 import { SFTPWrapper } from 'ssh2'
 
 import connect from './connect.js'
@@ -23,9 +23,9 @@ test('should return connection with connect function', async () => {
 })
 
 test('should return client when calling connect()', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -52,9 +52,9 @@ test('should return client when calling connect()', async () => {
 })
 
 test('should treat baseUri as an alias of host', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -81,9 +81,9 @@ test('should treat baseUri as an alias of host', async () => {
 })
 
 test('should connect with auth', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -111,9 +111,9 @@ test('should connect with auth', async () => {
 })
 
 test('should cast port to number', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -140,9 +140,9 @@ test('should cast port to number', async () => {
 })
 
 test('should return existing connection when given', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -163,9 +163,9 @@ test('should return existing connection when given', async () => {
 })
 
 test('should connect and return new connection when given connection has an error', async () => {
-  let calledOptions: FtpClient.ConnectOptions | null = null
+  let calledOptions: SftpConnectConfig | null = null
   class MockClient extends FtpClient {
-    async connect(options: FtpClient.ConnectOptions) {
+    async connect(options: SftpConnectConfig) {
       calledOptions = options
       return {} as SFTPWrapper
     }
@@ -193,7 +193,7 @@ test('should connect and return new connection when given connection has an erro
 
 test('should throw when client.connect() throws', async () => {
   class MockClient extends FtpClient {
-    async connect(_options: FtpClient.ConnectOptions): Promise<SFTPWrapper> {
+    async connect(_options: SftpConnectConfig): Promise<SFTPWrapper> {
       throw new Error('No more, please!')
     }
   }
