@@ -86,13 +86,6 @@ export default async function send(
     return { status: 'badrequest', error }
   }
 
-  const client = await connection.connect()
-  if (!client) {
-    const error = 'Could not connect to FTP server'
-    logInfo(error)
-    return { status: 'badrequest', error }
-  }
-
   if (!action.meta?.options) {
     const error = 'FTP transporter requires an options object'
     logInfo(error)
@@ -106,9 +99,16 @@ export default async function send(
     return { status: 'badrequest', error }
   }
 
-  const response = await fetchByType(uri, client)
+  const client = await connection.connect()
+  if (!client) {
+    const error = 'Could not connect to FTP server'
+    logInfo(error)
+    return { status: 'badrequest', error }
+  }
 
-  await client.end()
-
-  return response
+  try {
+    return await fetchByType(uri, client)
+  } finally {
+    await client.end()
+  }
 }

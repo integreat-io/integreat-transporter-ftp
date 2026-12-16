@@ -229,8 +229,26 @@ test('should return badresponse when file is of unknown type', async () => {
   assert.equal(existsStub.args[0][0], '/folder/entry2.json')
 })
 
+test('should end client when fetching throws', async () => {
+  const endStub = sinon.stub().resolves(true)
+  const existsStub = sinon.stub().resolves('-')
+  const getStub = sinon.stub().rejects(new Error('Connection lost'))
+  const connect = async () =>
+    ({ exists: existsStub, get: getStub, end: endStub }) as unknown as FtpClient
+  const action = {
+    type: 'GET',
+    payload: { type: 'entry' },
+    meta: { options: { uri: '/folder/entry1.json' } },
+  }
+  const connection = { status: 'ok', connect }
+
+  await assert.rejects(send(action, connection), { message: 'Connection lost' })
+
+  assert.equal(endStub.callCount, 1)
+})
+
 test('should return badrequest when no options', async () => {
-  const connect = async () => ({}) as unknown as FtpClient
+  const connect = sinon.stub().resolves({} as unknown as FtpClient)
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -242,10 +260,11 @@ test('should return badrequest when no options', async () => {
 
   assert.equal(ret.status, 'badrequest', ret.error)
   assert.equal(typeof ret.error, 'string')
+  assert.equal(connect.callCount, 0)
 })
 
 test('should return badrequest when no uri', async () => {
-  const connect = async () => ({}) as unknown as FtpClient
+  const connect = sinon.stub().resolves({} as unknown as FtpClient)
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -263,6 +282,7 @@ test('should return badrequest when no uri', async () => {
 
   assert.equal(ret.status, 'badrequest', ret.error)
   assert.equal(typeof ret.error, 'string')
+  assert.equal(connect.callCount, 0)
 })
 
 test('should return badrequest when connection has error', async () => {
