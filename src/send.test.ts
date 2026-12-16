@@ -130,6 +130,38 @@ test('should fetch directory from ftp server', async () => {
   assert.deepEqual(ret.data, expectedData)
 })
 
+test('should fetch directory with trailing slash in uri', async () => {
+  const connect = async () =>
+    ({
+      exists: async () => 'd',
+      list: async () => dirData,
+      end: async () => undefined,
+    }) as unknown as FtpClient
+  const action = {
+    type: 'GET',
+    payload: { type: 'entry' },
+    meta: {
+      options: {
+        host: 'server.test',
+        port: '22',
+        uri: '/folder/',
+      },
+    },
+  }
+  const connection = { status: 'ok', connect }
+  const expectedIds = [
+    '/folder/entry2.json',
+    '/folder/archive',
+    '/folder/entry1.json',
+  ]
+
+  const ret = await send(action, connection)
+
+  assert.equal(ret.status, 'ok', ret.error)
+  const ids = (ret.data as { id: string }[]).map((item) => item.id)
+  assert.deepEqual(ids, expectedIds)
+})
+
 test('should zap double slashes from ids', async () => {
   const connect = async () =>
     ({

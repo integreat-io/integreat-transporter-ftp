@@ -19,7 +19,7 @@ function mapType(type: string) {
 }
 
 const removeTrailingSlash = (path: string) =>
-  path.endsWith('/') ? path.slice(0, path.length - 2) : path
+  path.endsWith('/') ? path.slice(0, -1) : path
 
 const prepareFileData =
   (path: string) =>
